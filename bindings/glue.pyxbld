@@ -1,0 +1,14 @@
+import os
+from setuptools import Extension
+from Cython.Build import cythonize
+
+def make_ext(modname, pyxfilename):
+    ext = Extension(
+        modname,
+        [pyxfilename],
+        define_macros=[("NPY_NO_DEPRECATED_API", "NPY_1_7_API_VERSION")],
+        include_dirs=[],
+        extra_compile_args=["-O3", "-std=c++17", "-flto"],
+        extra_link_args=["-flto"]
+    )
+    return cythonize([ext], language_level=3, annotate=False)[0]
