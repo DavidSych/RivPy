@@ -1,4 +1,4 @@
-from examples_utils import count_nodes_in_tree
+from solver.utils import count_nodes_in_tree
 from solver.river_endgame import River_Endgame
 import numpy as np
 import argparse
@@ -11,7 +11,6 @@ parser.add_argument("--budget", default=1000, type=float, help="Max pot value fo
 parser.add_argument("--cfr_iterations", default=1000, type=int, help="Number of iterations of the solver.")
 
 args = parser.parse_args([] if "__file__" not in globals() else None)
-
 
 game = River_Endgame(args=args, seed=args.seed)
 
