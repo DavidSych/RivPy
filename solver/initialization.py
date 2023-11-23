@@ -39,7 +39,7 @@ def compute_terminal_reward_matrix(river_cards, parent_folded=False):
     # Construct the terminal payoff matrix
     terminal_matrix = np.zeros(shape=(deck_choose_two, deck_choose_two), dtype=DTYPE)
     for i in range(deck_choose_two):
-        for j in range(i + 1, deck_choose_two):
+        for j in range(deck_choose_two):
             # If the hands intersect, the opponent cannot have this hand
             my_hand = hands[i]
             opp_hand = hands[j]
@@ -47,18 +47,18 @@ def compute_terminal_reward_matrix(river_cards, parent_folded=False):
                     or my_hand[1] == opp_hand[0] or my_hand[1] == opp_hand[1]):
                 continue
 
+            if i == j:
+                continue
+
             # Otherwise, evaluate the hand strength
             my_hand_value = hand_values[i]
             opp_hand_value = hand_values[j]
             if my_hand_value < opp_hand_value:  # I win in this case (lower value wins)
                 terminal_matrix[i, j] = 1
-                terminal_matrix[j, i] = -1
             elif my_hand_value > opp_hand_value:
                 terminal_matrix[i, j] = -1
-                terminal_matrix[j, i] = 1
             elif parent_folded:  # If the parent folded, I win even if we have the same hand values
                 terminal_matrix[i, j] = 1
-                terminal_matrix[j, i] = 1
 
     if parent_folded:
         return np.abs(terminal_matrix), hands
