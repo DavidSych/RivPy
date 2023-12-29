@@ -31,38 +31,28 @@ def get_ordered_hand_combinations(river_cards):
 
 
 def compute_terminal_reward_matrix(river_cards, parent_folded=False):
-    deck_choose_two = 47 * 46 // 2
-
     # Construct the deck of cards
     hands, hand_values = get_ordered_hand_combinations(river_cards=river_cards)
 
-    # Construct the terminal payoff matrix
-    terminal_matrix = np.zeros(shape=(deck_choose_two, deck_choose_two), dtype=DTYPE)
-    for i in range(deck_choose_two):
-        for j in range(i + 1, deck_choose_two):
-            # If the hands intersect, the opponent cannot have this hand
-            my_hand = hands[i]
-            opp_hand = hands[j]
-            if (my_hand[0] == opp_hand[0] or my_hand[0] == opp_hand[1]
-                    or my_hand[1] == opp_hand[0] or my_hand[1] == opp_hand[1]):
-                continue
+    # Compute the intersection matrix by finding the hands that intersect
+    hands_0 = np.expand_dims(hands, axis=0)
+    hands_1 = np.expand_dims(hands, axis=1)
 
-            # Otherwise, evaluate the hand strength
-            my_hand_value = hand_values[i]
-            opp_hand_value = hand_values[j]
-            if my_hand_value < opp_hand_value:  # I win in this case (lower value wins)
-                terminal_matrix[i, j] = 1
-                terminal_matrix[j, i] = -1
-            elif my_hand_value > opp_hand_value:
-                terminal_matrix[i, j] = -1
-                terminal_matrix[j, i] = 1
-            elif parent_folded:  # If the parent folded, I win even if we have the same hand values
-                terminal_matrix[i, j] = 1
-                terminal_matrix[j, i] = 1
+    intersection_matrix_0 = np.any(hands_0 == hands_1[:, :, 0, None], axis=-1)
+    intersection_matrix_1 = np.any(hands_0 == hands_1[:, :, 1, None], axis=-1)
+
+    hand_intersection_matrix = (1 - (intersection_matrix_0 + intersection_matrix_1)).astype(DTYPE)
+
+    # Compute the reward matrices by comparing the hand values
+    hand_values_0 = np.expand_dims(hand_values, axis=0)
+    hand_values_1 = np.expand_dims(hand_values, axis=1)
+    winning_hands = (hand_values_0 > hand_values_1).astype(DTYPE)
+    losing_hands = (hand_values_0 < hand_values_1).astype(DTYPE)
+    tie_hands = (hand_values_0 == hand_values_1).astype(DTYPE)
 
     if parent_folded:
-        return np.abs(terminal_matrix), hands
-    return terminal_matrix, hands
+        return hand_intersection_matrix * (winning_hands + losing_hands + tie_hands), hands
+    return hand_intersection_matrix * (winning_hands - losing_hands), hands
 
 
 def get_terminal_matrix_variants(river_cards):
