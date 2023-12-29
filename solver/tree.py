@@ -9,7 +9,7 @@ class Action(enum.IntEnum):
     ALL_IN = 3
 
 
-DTYPE = np.float64
+DTYPE = np.float32
 
 
 class Node:
@@ -19,7 +19,7 @@ class Node:
         self.deck_choose_two = 47 * 46 // 2
         # Preallocate all the arrays
         self.strategy = np.zeros(shape=(self.deck_choose_two, 4), dtype=DTYPE)  # Preallocate, initialize in .expand()
-        self.average_strategy = np.zeros(shape=(self.deck_choose_two, 4), dtype=DTYPE)
+        self._average_strategy = np.zeros(shape=(self.deck_choose_two, 4), dtype=DTYPE)
         self.regret = np.zeros(shape=(self.deck_choose_two, 4), dtype=DTYPE)
         self.counterfactual_values = np.zeros(shape=(self.deck_choose_two, 2), dtype=DTYPE)
         self.counterfactual_values_children = np.zeros(shape=(self.deck_choose_two, 4, 2), dtype=DTYPE)
@@ -37,6 +37,16 @@ class Node:
         else:
             self.fixed_strategy = False
 
+    @property
+    def average_strategy(self):
+        normalization = np.sum(self._average_strategy, axis=1, keepdims=True)
+        num_actions = np.sum(self.action_mask, axis=1, keepdims=True)
+        with np.errstate(all='ignore'):
+            avr_strategy = np.where(normalization > 0,
+                                    self._average_strategy / normalization,
+                                    self.action_mask / num_actions)
+        return avr_strategy
+
     def parent_folded(self):
         if self.pot[self.active_player] > self.pot[1 - self.active_player]:
             return True
@@ -51,6 +61,8 @@ class Node:
             if self.parent.parent is not None:
                 if np.all(self.pot == self.parent.pot) and np.all(self.parent.pot == self.parent.parent.pot):
                     return True
+                if self.pot[0] == self.pot[1]:  # If my parent called a bet, the game is over.
+                    return True
         return False
 
     def expand(self):
@@ -64,21 +76,19 @@ class Node:
             self.children[Action.FOLD] = Node(self, self.pot.copy(), self.terminal_dict)
 
         # Call
-        call_value = opp_pot
-        if my_pot < self.budget:  # If both are all in, the game is over.
-            next_pot = [call_value, call_value]
-            self.children[Action.CHECK] = Node(self, next_pot, self.terminal_dict)
+        next_pot = [opp_pot, opp_pot]
+        self.children[Action.CHECK] = Node(self, next_pot, self.terminal_dict)
 
         # Pot Raise
-        raise_value = min(2 * my_pot + opp_pot, self.budget)
-        if raise_value > call_value:  # We can re-raise if that is different from calling.
+        raise_value = 3 * opp_pot  # Raising player can imagine he calls and then makes a pot bet.
+        raise_value = min(raise_value, self.budget)
+        if raise_value > opp_pot:  # If I go all in by calling, I shouldn't consider it again.
             next_pot = self.pot.copy()
-            next_pot[self.active_player] += min(my_pot + opp_pot, self.budget - my_pot)
+            next_pot[self.active_player] = raise_value
             self.children[Action.BET] = Node(self, next_pot, self.terminal_dict)
 
         # All In
-        all_in_value = self.budget
-        if call_value < raise_value < all_in_value:  # We can go all-in if that is different from calling and raising.
+        if raise_value < self.budget:  # We can go all-in if that is different from calling and raising.
             next_pot = self.pot.copy()
             next_pot[self.active_player] = self.budget
             self.children[Action.ALL_IN] = Node(self, next_pot, self.terminal_dict)

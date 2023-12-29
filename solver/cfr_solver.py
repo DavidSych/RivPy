@@ -107,7 +107,7 @@ class CFRSolver(BaseSolver):
         """Use regret matching to update the strategy."""
         # In the root we don't update the fixed strategy
         if node.fixed_strategy:
-            node.average_strategy = node.strategy
+            node._average_strategy = node.strategy
             return
 
         # In other nodes use regret matching
@@ -119,8 +119,8 @@ class CFRSolver(BaseSolver):
 
         # Update average strategy
         node.visits += 1
-        weight = 1 / node.visits
-        node.average_strategy = (1 - weight) * node.average_strategy + weight * node.strategy
+        weight = node.beliefs[:, node.active_player, None]
+        node._average_strategy += weight * node.strategy
 
     def evaluate_and_update_strategy(self, node: Node = None):
         """Evaluate the current strategy and update it using either CFR or CFR+."""
@@ -156,7 +156,7 @@ class CFRPlusSolver(BaseSolver):
     def update_strategy(self, node: Node):
         # In the root we don't update the fixed strategy
         if node.fixed_strategy:
-            node.average_strategy = node.strategy
+            node._average_strategy = node.strategy
             return
 
         # Update strategy in an alternating fashion
@@ -169,9 +169,9 @@ class CFRPlusSolver(BaseSolver):
             with np.errstate(all='ignore'):
                 node.strategy = np.where(denominator > 0, node.strategy / denominator, 1 / num_actions) * node.action_mask
 
-        # Update average strategy using quadratic weights
-        weight = 6 * node.visits / ((node.visits + 1) * (node.visits + 2))
-        node.average_strategy = (1 - weight) * node.average_strategy + weight * node.strategy
+            # Update average strategy using quadratic weights
+            weight = (node.visits // 2) * node.beliefs[:, node.active_player, None]
+            node._average_strategy += weight * node.strategy
 
     def evaluate_and_update_strategy(self, node: Node = None):
         """Evaluate the current strategy and update it using either CFR or CFR+."""
